@@ -1,30 +1,74 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Sparkles } from "lucide-react";
+import { Sparkles, Volume2 } from "lucide-react";
 import { SITE_CONTENT } from "@/lib/content";
+
+const ENTER_EVENT = "pmk:enter";
+const AUDIO_UNAVAILABLE_EVENT = "pmk:audio-unavailable";
+
+// Mencegah tirai muncul ulang saat pindah halaman lewat <Link> (reset saat F5/refresh)
+let hasEnteredCurtain = false;
 
 export default function OpeningCurtain() {
   const prefersReducedMotion = useReducedMotion() ?? false;
-  const [visible, setVisible] = useState(true);
+  const closingRef = useRef(false);
+
+  const [visible, setVisible] = useState(() => !hasEnteredCurtain);
+  const [hasAudioHint, setHasAudioHint] = useState(true);
+
+  const handleEnter = useCallback((withSound: boolean) => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    hasEnteredCurtain = true;
+
+    // Dipanggil sinkron di dalam event klik/tap agar lolos kebijakan autoplay iOS & Android
+    window.dispatchEvent(
+      new CustomEvent(ENTER_EVENT, { detail: { withSound } })
+    );
+    setVisible(false);
+  }, []);
 
   useEffect(() => {
-    const delay = prefersReducedMotion ? 150 : 2100;
-    const timer = window.setTimeout(() => {
-      setVisible(false);
-    }, delay);
+    const handleAudioUnavailable = () => setHasAudioHint(false);
+    window.addEventListener(AUDIO_UNAVAILABLE_EVENT, handleAudioUnavailable);
+    return () => {
+      window.removeEventListener(
+        AUDIO_UNAVAILABLE_EVENT,
+        handleAudioUnavailable
+      );
+    };
+  }, []);
 
-    return () => window.clearTimeout(timer);
-  }, [prefersReducedMotion]);
+  useEffect(() => {
+    if (!visible) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        handleEnter(false);
+      }
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [visible, handleEnter]);
 
   return (
     <AnimatePresence>
       {visible && (
-        <motion.button
+        <motion.div
           key="opening-curtain"
-          type="button"
-          aria-label="Lewati animasi pembuka"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pembuka Perayaan Tahun Baru 2027 PMK Cees"
           initial={{ opacity: 1 }}
           exit={
             prefersReducedMotion
@@ -32,13 +76,13 @@ export default function OpeningCurtain() {
               : {
                   opacity: 0,
                   scale: 1.03,
-                  transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] },
+                  transition: { duration: 0.8, ease: [0.22, 1, 0.36, 1] },
                 }
           }
-          onClick={() => setVisible(false)}
-          className="fixed inset-0 z-[60] flex cursor-pointer flex-col items-center justify-center bg-midnight-950 px-6 text-center will-change-transform focus-visible:outline-none"
+          onClick={() => handleEnter(true)}
+          className="fixed inset-0 z-[60] flex cursor-pointer flex-col items-center justify-center bg-midnight-950 px-6 text-center will-change-transform"
         >
-          {/* Ambient Gold Core Glow (pure radial-gradient) */}
+          {/* Ambient Gold Core Glow (pure radial-gradient agar ringan di GPU) */}
           <motion.span
             aria-hidden="true"
             initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.7 }}
@@ -78,8 +122,8 @@ export default function OpeningCurtain() {
             className="mt-6 block h-px w-44 origin-center bg-gradient-to-r from-transparent via-gold-300/80 to-transparent will-change-transform"
           />
 
-          {/* Identitas PMK Cees (hanya opacity & transform, tanpa reflow letterSpacing) */}
-          <motion.span
+          {/* Identitas PMK Cees */}
+          <motion.p
             initial={
               prefersReducedMotion ? false : { opacity: 0, y: 12, scale: 1.06 }
             }
@@ -89,12 +133,12 @@ export default function OpeningCurtain() {
               duration: 0.9,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="mt-5 block text-xs font-medium tracking-[0.32em] text-gold-200 uppercase will-change-transform sm:text-sm"
+            className="mt-5 text-xs font-medium tracking-[0.32em] text-gold-200 uppercase will-change-transform sm:text-sm"
           >
             {SITE_CONTENT.shortIdentity}
-          </motion.span>
+          </motion.p>
 
-          <motion.span
+          <motion.h2
             initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{
@@ -102,20 +146,54 @@ export default function OpeningCurtain() {
               duration: 0.8,
               ease: [0.22, 1, 0.36, 1],
             }}
-            className="mt-2 block font-serif text-3xl font-semibold text-gold-gradient will-change-transform sm:text-4xl"
+            className="mt-2 font-serif text-3xl font-semibold text-gold-gradient will-change-transform sm:text-4xl"
           >
             Welcome to 2027
-          </motion.span>
+          </motion.h2>
 
-          <motion.span
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 0.55 }}
-            transition={{ delay: 1.0, duration: 0.6 }}
-            className="mt-8 block text-[10px] tracking-[0.22em] text-mist uppercase"
+          {/* Tombol Masuk (selaras dengan unlock audio) */}
+          <motion.div
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{
+              delay: 0.9,
+              duration: 0.75,
+              ease: [0.22, 1, 0.36, 1],
+            }}
+            className="relative mt-9 flex flex-col items-center gap-3.5"
           >
-            Ketuk layar untuk masuk
-          </motion.span>
-        </motion.button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleEnter(true);
+              }}
+              className="inline-flex cursor-pointer items-center gap-2.5 rounded-full border border-gold-300/60 bg-gradient-to-b from-gold-400/22 to-gold-500/12 px-7 py-3 text-xs font-medium tracking-[0.18em] text-gold-200 uppercase shadow-[0_0_28px_rgba(212,175,55,0.22)] transition hover:border-gold-200 hover:bg-gold-400/28 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300 focus-visible:ring-offset-2 focus-visible:ring-offset-midnight-950"
+            >
+              {hasAudioHint && (
+                <Volume2
+                  className="h-3.5 w-3.5 text-gold-300"
+                  aria-hidden="true"
+                />
+              )}
+              <span>Ketuk untuk Masuk</span>
+            </button>
+
+            {hasAudioHint && (
+              <button
+                type="button"
+                data-audio-skip="true"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  handleEnter(false);
+                }}
+                className="cursor-pointer rounded-full px-3 py-1 text-[11px] tracking-[0.14em] text-mist/70 transition hover:text-gold-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-300"
+              >
+                Masuk
+              </button>
+            )}
+          </motion.div>
+        </motion.div>
       )}
     </AnimatePresence>
   );

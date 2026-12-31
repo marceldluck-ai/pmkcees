@@ -4,9 +4,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 
 const AUDIO_SRC = "/music/ambient.mp3";
+const ENTER_EVENT = "pmk:enter";
+const AUDIO_UNAVAILABLE_EVENT = "pmk:audio-unavailable";
+
+// Fade-in ~800ms (16 langkah × 50ms) agar pas dengan durasi keluar OpeningCurtain
 const TARGET_VOLUME = 0.4;
-const FADE_STEP = 0.04;
-const FADE_INTERVAL_MS = 60;
+const FADE_STEP = 0.025;
+const FADE_INTERVAL_MS = 50;
 
 export default function AudioToggle() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -74,6 +78,7 @@ export default function AudioToggle() {
       cleanupUnlockListeners();
       setIsPlaying(false);
       setIsAvailable(false);
+      window.dispatchEvent(new Event(AUDIO_UNAVAILABLE_EVENT));
     };
 
     const attemptPlay = () => {
@@ -109,7 +114,7 @@ export default function AudioToggle() {
         })
         .catch(() => {
           isStartingRef.current = false;
-          // Autoplay ditahan browser; tunggu sentuhan/klik pertama pengguna
+          // Autoplay ditahan browser; tunggu sentuhan pada tirai pembuka
         });
     };
 
@@ -120,14 +125,30 @@ export default function AudioToggle() {
       }
 
       const target = event.target as HTMLElement | null;
-      if (target?.closest("[data-audio-toggle]")) {
+      if (target?.closest("[data-audio-toggle], [data-audio-skip]")) {
         cleanupUnlockListeners();
         return;
       }
 
-      // Dipanggil sinkron di dalam event gesture agar lolos di iOS Safari
       attemptPlay();
     }
+
+    const handleOpeningEnter = (event: Event) => {
+      const withSound =
+        (event as CustomEvent<{ withSound?: boolean }>).detail?.withSound ??
+        true;
+
+      if (!withSound) {
+        userMutedRef.current = true;
+        clearFade();
+        cleanupUnlockListeners();
+        audio.pause();
+        return;
+      }
+
+      userMutedRef.current = false;
+      attemptPlay();
+    };
 
     audio.addEventListener("play", handlePlay);
     audio.addEventListener("pause", handlePause);
@@ -136,14 +157,19 @@ export default function AudioToggle() {
     window.addEventListener("click", handleFirstInteraction, true);
     window.addEventListener("touchend", handleFirstInteraction, true);
     window.addEventListener("keydown", handleFirstInteraction, true);
+    window.addEventListener(ENTER_EVENT, handleOpeningEnter);
 
-    // Langsung coba putar saat halaman pertama kali dibuka
-    attemptPlay();
+    if (audio.error) {
+      handleError();
+    } else {
+      attemptPlay();
+    }
 
     return () => {
       disposed = true;
       clearFade();
       cleanupUnlockListeners();
+      window.removeEventListener(ENTER_EVENT, handleOpeningEnter);
       audio.removeEventListener("play", handlePlay);
       audio.removeEventListener("pause", handlePause);
       audio.removeEventListener("error", handleError);
@@ -189,13 +215,7 @@ export default function AudioToggle() {
 
   return (
     <>
-      <audio
-        ref={audioRef}
-        src={AUDIO_SRC}
-        loop
-        preload="auto"
-        playsInline
-      />
+      <audio ref={audioRef} src={AUDIO_SRC} loop preload="auto" playsInline />
 
       {isAvailable && (
         <button
