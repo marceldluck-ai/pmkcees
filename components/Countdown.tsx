@@ -24,11 +24,15 @@ function TimeBlock({
 }: TimeBlockProps) {
   return (
     <div className="relative">
-      {/* Breathing Halo di belakang kotak Detik */}
+      {/* Breathing Halo di belakang kotak Detik (pure radial-gradient) */}
       {isSeconds && (
         <div
           aria-hidden="true"
-          className="animate-pulse-aura pointer-events-none absolute -inset-1.5 rounded-[1.35rem] bg-gold-400/20 blur-xl sm:rounded-[1.75rem]"
+          className="animate-pulse-aura pointer-events-none absolute -inset-4 rounded-[2rem]"
+          style={{
+            background:
+              "radial-gradient(circle, rgba(212, 175, 55, 0.24) 0%, rgba(212, 175, 55, 0.08) 45%, rgba(212, 175, 55, 0) 74%)",
+          }}
         />
       )}
 
@@ -37,11 +41,11 @@ function TimeBlock({
           isSeconds ? "border-gold-300/40" : ""
         }`}
       >
-        {/* Shimmer Light Sweep bergiliran */}
+        {/* Shimmer Light Sweep bergiliran (pure transform) */}
         {!reducedMotion && (
           <div
             aria-hidden="true"
-            className="animate-gold-sweep pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-gold-200/12 to-transparent"
+            className="animate-gold-sweep pointer-events-none absolute inset-y-0 left-0 w-1/2 bg-gradient-to-r from-transparent via-gold-200/14 to-transparent"
             style={{ animationDelay: `${index * 0.45}s` }}
           />
         )}
@@ -59,16 +63,16 @@ function TimeBlock({
               initial={
                 reducedMotion
                   ? false
-                  : { opacity: 0, y: -14, scale: 0.9, filter: "blur(4px)" }
+                  : { opacity: 0, y: -12, scale: 0.92 }
               }
-              animate={{ opacity: 1, y: 0, scale: 1, filter: "blur(0px)" }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={
                 reducedMotion
                   ? undefined
-                  : { opacity: 0, y: 14, scale: 0.9, filter: "blur(4px)" }
+                  : { opacity: 0, y: 12, scale: 0.92 }
               }
-              transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-              className="font-sans text-3xl font-light tracking-tight text-gold-gradient tabular-nums sm:text-5xl md:text-6xl"
+              transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+              className="font-sans text-3xl font-light tracking-tight text-gold-gradient tabular-nums will-change-transform sm:text-5xl md:text-6xl"
             >
               {value}
             </motion.span>
