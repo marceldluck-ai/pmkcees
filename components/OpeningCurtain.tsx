@@ -113,7 +113,7 @@ export default function OpeningCurtain() {
             transition={{ delay: 1.0, duration: 0.6 }}
             className="mt-8 block text-[10px] tracking-[0.22em] text-mist uppercase"
           >
-            Ketuk layar untuk melewati
+            Ketuk layar untuk masuk
           </motion.span>
         </motion.button>
       )}
